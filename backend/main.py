@@ -1,5 +1,6 @@
 from fastapi import FastAPI,WebSocket,WebSocketDisconnect
-
+from pydantic import ValidationError
+from schemas import SensorFrame
 app = FastAPI(
     title="GPS-Independent Positioning System",
     description="Backend for smartphone-based movement and position estimation",
@@ -20,15 +21,22 @@ async def sensor_stream(websocket: WebSocket):
 
     try:
         while True:
-            data = await websocket.receive_json()
+           data = await websocket.receive_json()
 
-            if data.get("type") == "sensor_frame":
+           try:
+              frame = SensorFrame.model_validate(data)
 
+              await websocket.send_json({
+                 "type": "ack",
+                 "received": True,
+                 "timestamp": frame.timestamp
+               })
+
+           except ValidationError as e:
                 await websocket.send_json({
-                    "type": "ack",
-                    "received": True,
-                    "timestamp": data.get("timestamp")
+                  "type": "error",
+                  "message": "Invalid sensor data",
+                  "details": e.errors()
                 })
-
     except WebSocketDisconnect:
         print("Frontend disconnected")
