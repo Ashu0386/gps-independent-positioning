@@ -67,9 +67,38 @@ Shared contract between `frontend/` (Ashu) and `backend/` (Avi).
 
 Individual sensor objects or fields may be `null` depending on device hardware, browser permissions, or pending GPS fix.
 
-## Server → Client: `position_update` (Planned for Step 2+)
+### GPS Outage Frame Example (Day 5 — Simulate GPS Loss)
 
-During Day 1, the backend can simply echo an acknowledgment JSON object (the frontend logs and displays the latest server message). For Step 2 onward, target:
+When the user taps **Simulate GPS Loss**, the frontend stops updating/sending GPS coordinates while continuing to stream accelerometer, linear acceleration, gyroscope, and orientation frames:
+
+```json
+{
+  "type": "sensor_frame",
+  "timestamp": 1734888015000,
+  "gps_enabled": false,
+  "accelerometer": { "x": 0.28, "y": 10.65, "z": 0.41 },
+  "linear_acceleration": { "x": 0.28, "y": 0.84, "z": 0.41 },
+  "gyroscope": { "alpha": 9.4, "beta": -1.8, "gamma": 0.7 },
+  "orientation": { "alpha": 175.2, "beta": 14.3, "gamma": -0.9, "compass_heading": 184.8 },
+  "gps": null
+}
+```
+
+## Server → Client: `ack` (Live in Backend PR #2)
+
+Implemented in `backend/main.py` (`Avanindera/backend` PR #2). Returned for every `sensor_frame` received so the frontend can track delivery and round-trip latency (RTT):
+
+```json
+{
+  "type": "ack",
+  "received": true,
+  "timestamp": 1734888000000
+}
+```
+
+## Server → Client: `position_update` (Step 2 / Day 3–4)
+
+Once dead-reckoning math is added in `backend/`, return `position_update` messages to plot the red **Estimated Path** alongside the blue **Ground Truth** GPS path on the Leaflet dashboard:
 
 ```json
 {
@@ -85,3 +114,5 @@ During Day 1, the backend can simply echo an acknowledgment JSON object (the fro
   "drift_error_m": 2.4
 }
 ```
+
+The frontend accepts `position_update` messages alongside `ack` messages on the same `/ws/sensors` connection. If `drift_error_m` is omitted, the frontend computes the live Haversine distance between the latest GPS fix and estimated position.
