@@ -1,13 +1,37 @@
 # Frontend
 
 - **Owner:** Ashu
-- **Stack:** React + Vite + Browser Sensors + WebSockets
+- **Stack:** React 18 + Vite 6 + Leaflet (`react-leaflet` v4) + Browser Sensors + WebSockets
 
-## Day 1 Features
+## Features (Days 1–5)
 
-- `src/hooks/useSensorStream.js` — reads accelerometer, linear acceleration, gyroscope, orientation/compass, and high-accuracy GPS, handles iOS 13+ sensor permission prompts, and streams `sensor_frame` JSON payloads over WebSocket at a configurable rate (5 / 10 / 20 Hz) with bounded reconnects.
-- `src/App.jsx` — mobile-first sensor test console with HTTPS warning, editable WebSocket URL (saved in `localStorage`), live sensor readouts, status pills, packet counter, and backend response preview.
+- **Day 1 — Sensor capture & streaming (`src/hooks/useSensorStream.js`):**
+  - Reads accelerometer, linear acceleration, gyroscope, orientation/compass, and high-accuracy GPS.
+  - Handles iOS 13+ `requestPermission()` prompts in parallel inside the user tap gesture.
+  - Streams `sensor_frame` JSON payloads at 5 / 10 / 20 Hz with bounded reconnect backoff and HTTPS / mixed-content guards.
+- **Day 2 — Backend sync & phone walk readiness:**
+  - Tracks live `ack` count and round-trip latency (RTT in ms) matching Avi's FastAPI `/ws/sensors` response (`backend/main.py` PR #2).
+  - Requests Screen Wake Lock during active walk tests (auto re-acquires on tab focus).
+  - Adds **Simulate Walk** demo mode to test WebSocket streaming and map rendering on desktop without a phone/tunnel.
+- **Days 3–4 — Interactive Leaflet map dashboard (`src/components/LiveMap.jsx`):**
+  - Plots **Ground Truth** (raw GPS, blue solid polyline + start marker + accuracy circle) and **Estimated Path** (`position_update` from backend, red dashed polyline + start marker).
+  - Draws an amber dotted **drift gap connector line** between the last GPS fix and current estimated position, plus **outage start/end markers** on the map.
+  - Includes a compact metrics strip (**Est. Speed**, **Heading**, **Steps**, **Gap / Drift**), point counts, path lengths, **Follow**, **Fit Paths**, and **Clear** controls.
+  - Automatically follows the moving Estimated Path during GPS loss and switches away from the demo preview path once real backend `position_update` messages arrive.
+- **Day 5 — GPS outage simulation (`Simulate GPS Loss` toggle):**
+  - Can be toggled before or mid-stream from the UI (`Simulate GPS Loss` / `Restore GPS Signal`).
+  - Pauses the browser GPS watcher, freezes the blue Ground Truth path at the last known fix, and sends `gps_enabled: false` with `gps: null` while accelerometer, gyroscope, and orientation continue streaming uninterrupted.
+  - Shows a live outage banner with **duration (s)** and **IMU-only frames sent**, a `GPS OUTAGE ACTIVE` map badge, and a timestamped **GPS Outage Log**.
 - Shared payload contract: [docs/websocket-spec.md](../docs/websocket-spec.md).
+
+## How to Demo GPS Loss (Step 3)
+
+1. Tap **Start Sensor Stream** on your phone (or **Simulate Walk** on desktop).
+2. Walk for 10–15 seconds so both the blue **Ground Truth** and red **Estimated Path** appear.
+3. Tap **Simulate GPS Loss**:
+   - The GPS pill switches to `sim loss`, the amber banner shows live outage duration & IMU-only frames sent, and the map marks the drop-out point.
+   - The blue path freezes while IMU sensors keep streaming (`gps_enabled: false`, `gps: null`) and the red estimated path keeps moving.
+4. Tap **Restore GPS Signal** to resume GPS updates and log the outage duration on the map & outage log.
 
 ## Local Setup
 
@@ -25,6 +49,12 @@ copy .env.example .env
 npm install
 npm run dev
 ```
+
+## Testing with Avi's FastAPI Backend (Local)
+
+1. Start Avi's backend (`backend/main.py`) on port `8000`.
+2. Start this frontend (`npm run dev`) on port `5173`.
+3. Open `http://localhost:5173`, keep WebSocket URL as `ws://localhost:8000/ws/sensors`, and tap **Simulate Walk** — you should see `ACKs` incrementing, live `RTT`, and both paths animating on the map.
 
 ## Testing on Your Phone over HTTPS
 
